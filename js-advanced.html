@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JS 補足教材 — this / クロージャ / プロトタイプ / エラー / モジュール</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0f;
+      --bg2: #141418;
+      --bg3: #1a1a22;
+      --card: #18181f;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.13);
+      --text: #e8e8f0;
+      --muted: #888898;
+      --accent: #7b6ef6;
+      --accent2: #f6c06e;
+      --accent3: #6ef6c0;
+      --accent4: #f66e6e;
+      --accent5: #6eaff6;
+      --mono: 'DM Mono', monospace;
+      --sans: 'Syne', 'Noto Sans JP', sans-serif;
+      --body: 'Noto Sans JP', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--body);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.8;
+      font-size: 15px;
+      min-height: 100vh;
+    }
+
+    /* ===== HEADER ===== */
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 56px;
+      background: rgba(13,13,15,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      z-index: 100;
+      gap: 16px;
+    }
+
+    .logo {
+      font-family: var(--sans);
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .logo span { color: var(--accent); }
+
+    .header-chips {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+    .chip {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      border: 1px solid;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .chip:hover { opacity: 0.8; }
+    .chip[data-topic="this"]   { color: var(--accent);  border-color: var(--accent);  }
+    .chip[data-topic="closure"]{ color: var(--accent2); border-color: var(--accent2); }
+    .chip[data-topic="proto"]  { color: var(--accent3); border-color: var(--accent3); }
+    .chip[data-topic="error"]  { color: var(--accent4); border-color: var(--accent4); }
+    .chip[data-topic="module"] { color: var(--accent5); border-color: var(--accent5); }
+
+    /* ===== SIDEBAR ===== */
+    .sidebar {
+      position: fixed;
+      top: 56px;
+      left: 0;
+      width: 220px;
+      height: calc(100vh - 56px);
+      overflow-y: auto;
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      padding: 20px 0;
+      z-index: 90;
+    }
+
+    .sidebar a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 20px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-decoration: none;
+      transition: all 0.2s;
+      border-left: 2px solid transparent;
+    }
+    .sidebar a:hover, .sidebar a.active {
+      color: var(--text);
+      background: rgba(255,255,255,0.04);
+    }
+    .sidebar a.active { border-left-color: var(--accent); }
+    .sidebar a .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ===== MAIN ===== */
+    .main {
+      margin-left: 220px;
+      margin-top: 56px;
+      padding: 40px 32px 80px;
+      max-width: 860px;
+    }
+
+    /* ===== SECTION ===== */
+    .section {
+      margin-bottom: 80px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 28px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-icon {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .section-title {
+      font-family: var(--sans);
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .section-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    h2 {
+      font-family: var(--sans);
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 32px 0 10px;
+      letter-spacing: -0.01em;
+    }
+
+    p { margin-bottom: 12px; color: var(--text); }
+
+    /* ===== CODE ===== */
+    pre {
+      background: #0a0a10;
+      border: 1px solid var(--border2);
+      border-radius: 10px;
+      padding: 18px 20px;
+      overflow-x: auto;
+      margin: 14px 0;
+      position: relative;
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.7;
+      color: #d0d0e8;
+    }
+    pre code { color: inherit; }
+
+    .kw  { color: #c792ea; }
+    .fn  { color: #82aaff; }
+    .str { color: #c3e88d; }
+    .num { color: #f78c6c; }
+    .cmt { color: #546e7a; font-style: italic; }
+    .cls { color: #ffcb6b; }
+    .this-kw { color: #f6c06e; font-weight: 500; }
+
+    .code-label {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      letter-spacing: 0.05em;
+    }
+
+    /* ===== CALLOUT ===== */
+    .callout {
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin: 16px 0;
+      border: 1px solid;
+    }
+    .callout-label {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    .callout.tip   { background: rgba(123,110,246,0.07); border-color: rgba(123,110,246,0.25); }
+    .callout.tip   .callout-label { color: var(--accent); }
+    .callout.warn  { background: rgba(246,192,110,0.07); border-color: rgba(246,192,110,0.25); }
+    .callout.warn  .callout-label { color: var(--accent2); }
+    .callout.good  { background: rgba(110,246,192,0.07); border-color: rgba(110,246,192,0.25); }
+    .callout.good  .callout-label { color: var(--accent3); }
+    .callout.danger{ background: rgba(246,110,110,0.07); border-color: rgba(246,110,110,0.25); }
+    .callout.danger .callout-label { color: var(--accent4); }
+
+    /* ===== TABLE ===== */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 0.85rem;
+    }
+    th {
+      text-align: left;
+      padding: 10px 14px;
+      background: var(--bg3);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      font-weight: 400;
+      border-bottom: 1px solid var(--border2);
+    }
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    tr:last-child td { border-bottom: none; }
+    td code { font-size: 0.78rem; background: var(--bg3); padding: 1px 5px; border-radius: 4px; }
+
+    /* ===== QUIZ ===== */
+    .quiz-block {
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 32px;
+    }
+    .quiz-title {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .quiz-q {
+      margin-bottom: 16px;
+    }
+    .quiz-q-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .quiz-q pre {
+      margin: 8px 0 10px;
+      font-size: 0.78rem;
+    }
+    .ans-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .ans-btn {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 6px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border2);
+      background: var(--bg2);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .ans-btn:hover { border-color: rgba(255,255,255,0.25); }
+    .ans-btn.correct { background: rgba(110,246,192,0.12); border-color: var(--accent3); color: var(--accent3); }
+    .ans-btn.wrong   { background: rgba(246,110,110,0.10); border-color: var(--accent4); color: var(--accent4); }
+    .quiz-fb {
+      font-size: 0.8rem;
+      margin-top: 8px;
+      color: var(--muted);
+      min-height: 16px;
+    }
+
+    /* ===== EDITOR ===== */
+    .editor-wrap {
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 14px 0;
+    }
+    .editor-bar {
+      background: var(--bg3);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .editor-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .editor-dots { display: flex; gap: 5px; }
+    .editor-filename {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+    .editor-run {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 4px 12px;
+      border-radius: 5px;
+      border: 1px solid var(--accent);
+      background: rgba(123,110,246,0.12);
+      color: var(--accent);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .editor-run:hover { background: rgba(123,110,246,0.22); }
+    textarea.code-editor {
+      width: 100%;
+      background: #0a0a10;
+      color: #d0d0e8;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      line-height: 1.7;
+      padding: 16px 18px;
+      border: none;
+      outline: none;
+      resize: vertical;
+      min-height: 140px;
+      tab-size: 2;
+    }
+    .output-area {
+      background: #060608;
+      border-top: 1px solid var(--border);
+      padding: 10px 18px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--accent3);
+      min-height: 36px;
+      white-space: pre-wrap;
+    }
+    .output-area.error { color: var(--accent4); }
+
+    /* ===== COLORS PER SECTION ===== */
+    .s-this   .section-icon { background: rgba(123,110,246,0.15); color: var(--accent);  }
+    .s-this   .section-title { color: var(--accent); }
+    .s-this   h2::before { background: var(--accent); }
+
+    .s-closure .section-icon { background: rgba(246,192,110,0.15); color: var(--accent2); }
+    .s-closure .section-title { color: var(--accent2); }
+
+    .s-proto  .section-icon { background: rgba(110,246,192,0.15); color: var(--accent3); }
+    .s-proto  .section-title { color: var(--accent3); }
+
+    .s-error  .section-icon { background: rgba(246,110,110,0.15); color: var(--accent4); }
+    .s-error  .section-title { color: var(--accent4); }
+
+    .s-module .section-icon { background: rgba(110,175,246,0.15); color: var(--accent5); }
+    .s-module .section-title { color: var(--accent5); }
+
+    /* ===== DIVIDER ===== */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 48px 0;
+    }
+
+    /* ===== SCROLLBAR ===== */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+    @media (max-width: 700px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; padding: 24px 16px 60px; }
+      .header-chips { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">JS<span>+</span> 補足教材</div>
+  <div class="header-chips">
+    <span class="chip" data-topic="this" onclick="scrollTo('this')">this</span>
+    <span class="chip" data-topic="closure" onclick="scrollTo('closure')">closure</span>
+    <span class="chip" data-topic="proto" onclick="scrollTo('proto')">prototype</span>
+    <span class="chip" data-topic="error" onclick="scrollTo('error')">error</span>
+    <span class="chip" data-topic="module" onclick="scrollTo('module')">module</span>
+  </div>
+</header>
+
+<nav class="sidebar">
+  <a href="#this" class="active" data-section="this">
+    <span class="dot" style="background:var(--accent)"></span>
+    01 — this の挙動
+  </a>
+  <a href="#closure" data-section="closure">
+    <span class="dot" style="background:var(--accent2)"></span>
+    02 — クロージャ
+  </a>
+  <a href="#proto" data-section="proto">
+    <span class="dot" style="background:var(--accent3)"></span>
+    03 — プロトタイプチェーン
+  </a>
+  <a href="#error" data-section="error">
+    <span class="dot" style="background:var(--accent4)"></span>
+    04 — エラーハンドリング
+  </a>
+  <a href="#module" data-section="module">
+    <span class="dot" style="background:var(--accent5)"></span>
+    05 — モジュール
+  </a>
+</nav>
+
+<main class="main">
+
+  <!-- ===== 01 this ===== -->
+  <section class="section s-this" id="this">
+    <div class="section-header">
+      <div class="section-icon">this</div>
+      <div>
+        <div class="section-title">this の挙動</div>
+        <div class="section-sub">呼び出し方によって変わる「主語」</div>
+      </div>
+    </div>
+
+    <p><code>this</code> は「今このコードを実行している主体」を指す。ポイントは <strong>どう定義したか</strong>ではなく <strong>どう呼び出したか</strong>で値が変わること。</p>
+
+    <h2>① メソッドとして呼ぶ → オブジェクトが this</h2>
+    <div class="code-label">EXAMPLE</div>
+    <pre><code><span class="kw">const</span> user = {
+  name: <span class="str">"HaruBoo"</span>,
+  greet() {
+    console.log(<span class="this-kw">this</span>.name); <span class="cmt">// "HaruBoo" ← user が主語</span>
+  }
+};
+user.greet();</code></pre>
+
+    <h2>② 単純な関数呼び出し → グローバル or undefined</h2>
+    <pre><code><span class="kw">function</span> <span class="fn">show</span>() {
+  console.log(<span class="this-kw">this</span>); <span class="cmt">// ブラウザ: window / strictモード: undefined</span>
+}
+show();</code></pre>
+
+    <h2>③ アロー関数 → this を持たない（外側を引き継ぐ）</h2>
+    <pre><code><span class="kw">const</span> timer = {
+  count: <span class="num">0</span>,
+  start() {
+    setInterval(<span class="kw">() =></span> {
+      <span class="this-kw">this</span>.count++; <span class="cmt">// ✅ アロー関数は外側の this（timer）を引き継ぐ</span>
+      console.log(<span class="this-kw">this</span>.count);
+    }, <span class="num">1000</span>);
+  }
+};
+
+<span class="cmt">// 通常の function だと this は undefined になってバグる</span></code></pre>
+
+    <h2>④ bind / call / apply → 強制的に this を指定</h2>
+    <pre><code><span class="kw">function</span> <span class="fn">greet</span>() {
+  console.log(<span class="str">`Hello, ${<span class="this-kw">this</span>.name}`</span>);
+}
+
+<span class="kw">const</span> obj = { name: <span class="str">"HaruBoo"</span> };
+
+greet.call(obj);        <span class="cmt">// → "Hello, HaruBoo"（即実行）</span>
+greet.apply(obj);       <span class="cmt">// → "Hello, HaruBoo"（即実行、引数は配列）</span>
+<span class="kw">const</span> bound = greet.bind(obj);
+bound();                <span class="cmt">// → "Hello, HaruBoo"（後で実行）</span></code></pre>
+
+    <table>
+      <tr><th>呼び出し方</th><th>this の値</th></tr>
+      <tr><td><code>obj.method()</code></td><td>obj</td></tr>
+      <tr><td><code>func()</code></td><td>window / undefined(strict)</td></tr>
+      <tr><td>アロー関数</td><td>外側のスコープの this</td></tr>
+      <tr><td><code>func.call(x)</code></td><td>x（強制指定）</td></tr>
+    </table>
+
+    <div class="callout tip">
+      <div class="callout-label">POINT</div>
+      Reactのクラスコンポーネントでよくある <code>this.handleClick = this.handleClick.bind(this)</code> はこれが理由。今はアロー関数で書けばbindが不要。
+    </div>
+
+    <!-- Quiz -->
+    <div class="quiz-block">
+      <div class="quiz-title">QUIZ — this の挙動</div>
+
+      <div class="quiz-q" id="q-this1">
+        <div class="quiz-q-label">Q1. 何が出力される？</div>
+        <pre><code><span class="kw">const</span> obj = {
+  val: <span class="num">42</span>,
+  getVal: <span class="kw">() =></span> console.log(<span class="this-kw">this</span>.val)
+};
+obj.getVal();</code></pre>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('this1',this,'42')">42</button>
+          <button class="ans-btn" onclick="check('this1',this,'undefined')">undefined</button>
+          <button class="ans-btn" onclick="check('this1',this,'error')">エラー</button>
+          <button class="ans-btn" onclick="check('this1',this,'obj')">obj</button>
+        </div>
+        <div class="quiz-fb" id="fb-this1"></div>
+      </div>
+
+      <div class="quiz-q" id="q-this2">
+        <div class="quiz-q-label">Q2. bind を使って this を固定するには？</div>
+        <pre><code><span class="kw">function</span> <span class="fn">show</span>() { console.log(<span class="this-kw">this</span>.x); }
+<span class="kw">const</span> o = { x: <span class="num">99</span> };
+<span class="cmt">// ここに1行書いて show を呼ぶと 99 が出る</span></code></pre>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('this2',this,'call')">show.call(o)</button>
+          <button class="ans-btn" onclick="check('this2',this,'apply')">show.apply(o, [])</button>
+          <button class="ans-btn" onclick="check('this2',this,'bind')">show.bind(o)()</button>
+          <button class="ans-btn" onclick="check('this2',this,'all')">全部OK</button>
+        </div>
+        <div class="quiz-fb" id="fb-this2"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ===== 02 クロージャ ===== -->
+  <section class="section s-closure" id="closure">
+    <div class="section-header">
+      <div class="section-icon">( )</div>
+      <div>
+        <div class="section-title">クロージャ</div>
+        <div class="section-sub">関数が「外側の変数を覚える」仕組み</div>
+      </div>
+    </div>
+
+    <p>クロージャとは、<strong>関数が定義されたスコープの変数を、外から呼ばれた後も保持し続ける</strong>こと。</p>
+
+    <h2>基本のクロージャ</h2>
+    <div class="code-label">EXAMPLE</div>
+    <pre><code><span class="kw">function</span> <span class="fn">makeCounter</span>() {
+  <span class="kw">let</span> count = <span class="num">0</span>; <span class="cmt">// ← この変数をクロージャが"閉じ込める"</span>
+
+  <span class="kw">return function</span>() {
+    count++;
+    <span class="kw">return</span> count;
+  };
+}
+
+<span class="kw">const</span> counter = makeCounter();
+console.log(counter()); <span class="cmt">// 1</span>
+console.log(counter()); <span class="cmt">// 2</span>
+console.log(counter()); <span class="cmt">// 3</span>
+
+<span class="cmt">// count は外からアクセスできないが、counter() は覚えている</span></code></pre>
+
+    <div class="callout warn">
+      <div class="callout-label">比喩</div>
+      引き出しの中に count というメモがある。makeCounter は引き出しごと返す。外からは引き出しを直接開けられないが、返ってきた関数（鍵）を使えばメモを更新できる。
+    </div>
+
+    <h2>実用例① — プライベート変数の実現</h2>
+    <pre><code><span class="kw">function</span> <span class="fn">createBank</span>(initialBalance) {
+  <span class="kw">let</span> balance = initialBalance; <span class="cmt">// 外から直接触れない</span>
+
+  <span class="kw">return</span> {
+    deposit(amount)  { balance += amount; },
+    withdraw(amount) { balance -= amount; },
+    getBalance()     { <span class="kw">return</span> balance; }
+  };
+}
+
+<span class="kw">const</span> bank = createBank(<span class="num">1000</span>);
+bank.deposit(<span class="num">500</span>);
+console.log(bank.getBalance()); <span class="cmt">// 1500</span>
+console.log(bank.balance);      <span class="cmt">// undefined（アクセス不可）</span></code></pre>
+
+    <h2>実用例② — ループの落とし穴（超重要）</h2>
+    <pre><code><span class="cmt">// ❌ よくあるバグ（全部3になる）</span>
+<span class="kw">for</span> (<span class="kw">var</span> i = <span class="num">0</span>; i < <span class="num">3</span>; i++) {
+  setTimeout(<span class="kw">() =></span> console.log(i), <span class="num">100</span>); <span class="cmt">// 3, 3, 3</span>
+}
+
+<span class="cmt">// ✅ let を使えば解決（各ループでスコープが別になる）</span>
+<span class="kw">for</span> (<span class="kw">let</span> i = <span class="num">0</span>; i < <span class="num">3</span>; i++) {
+  setTimeout(<span class="kw">() =></span> console.log(i), <span class="num">100</span>); <span class="cmt">// 0, 1, 2</span>
+}</code></pre>
+
+    <!-- editor -->
+    <div class="editor-wrap">
+      <div class="editor-bar">
+        <div class="editor-dots">
+          <div class="editor-dot" style="background:#f66e6e"></div>
+          <div class="editor-dot" style="background:#f6c06e"></div>
+          <div class="editor-dot" style="background:#6ef6c0"></div>
+        </div>
+        <div class="editor-filename">closure-practice.js</div>
+        <button class="editor-run" onclick="runCode('ed-closure','out-closure')">▶ 実行</button>
+      </div>
+      <textarea class="code-editor" id="ed-closure">// 「n回だけ実行できる関数」を返す once(n) を作ってみよう
+function once(n) {
+  let called = 0;
+  return function(fn) {
+    if (called < n) {
+      called++;
+      fn();
+    } else {
+      console.log(`もう${n}回使いました`);
+    }
+  };
+}
+
+const useOnce = once(2);
+useOnce(() => console.log("実行！"));  // 実行！
+useOnce(() => console.log("実行！"));  // 実行！
+useOnce(() => console.log("実行！"));  // もう2回使いました</textarea>
+      <div class="output-area" id="out-closure">（実行ボタンを押してね）</div>
+    </div>
+
+    <div class="quiz-block">
+      <div class="quiz-title">QUIZ — クロージャ</div>
+      <div class="quiz-q">
+        <div class="quiz-q-label">Q1. 何が出力される？</div>
+        <pre><code><span class="kw">function</span> <span class="fn">add</span>(x) {
+  <span class="kw">return</span> (y) => x + y;
+}
+<span class="kw">const</span> add5 = add(<span class="num">5</span>);
+console.log(add5(<span class="num">3</span>));</code></pre>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('cl1',this,'5')">5</button>
+          <button class="ans-btn" onclick="check('cl1',this,'3')">3</button>
+          <button class="ans-btn" onclick="check('cl1',this,'8')">8</button>
+          <button class="ans-btn" onclick="check('cl1',this,'error')">エラー</button>
+        </div>
+        <div class="quiz-fb" id="fb-cl1"></div>
+      </div>
+      <div class="quiz-q">
+        <div class="quiz-q-label">Q2. クロージャが「閉じ込める」のは何？</div>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('cl2',this,'val')">定義時スコープの変数</button>
+          <button class="ans-btn" onclick="check('cl2',this,'global')">グローバル変数だけ</button>
+          <button class="ans-btn" onclick="check('cl2',this,'arg')">引数だけ</button>
+          <button class="ans-btn" onclick="check('cl2',this,'none')">何も閉じ込めない</button>
+        </div>
+        <div class="quiz-fb" id="fb-cl2"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ===== 03 プロトタイプ ===== -->
+  <section class="section s-proto" id="proto">
+    <div class="section-header">
+      <div class="section-icon">[[P]]</div>
+      <div>
+        <div class="section-title">プロトタイプチェーン</div>
+        <div class="section-sub">継承の仕組みを理解する</div>
+      </div>
+    </div>
+
+    <p>JavaScriptのオブジェクトは全て、<strong>親となるオブジェクト（プロトタイプ）への隠しリンク</strong>を持っている。プロパティを探すとき、自分になければ親、親になければさらに上…と辿る。これがプロトタイプチェーン。</p>
+
+    <h2>基本イメージ</h2>
+    <pre><code><span class="kw">const</span> animal = {
+  eat() { console.log(<span class="str">"もぐもぐ"</span>); }
+};
+
+<span class="kw">const</span> dog = Object.create(animal); <span class="cmt">// animal を親にする</span>
+dog.bark = <span class="kw">function</span>() { console.log(<span class="str">"ワン！"</span>); };
+
+dog.bark(); <span class="cmt">// ワン！ （自分のメソッド）</span>
+dog.eat();  <span class="cmt">// もぐもぐ（親から継承）</span>
+
+console.log(dog.hasOwnProperty(<span class="str">"bark"</span>)); <span class="cmt">// true（自分のもの）</span>
+console.log(dog.hasOwnProperty(<span class="str">"eat"</span>));  <span class="cmt">// false（プロトタイプから）</span></code></pre>
+
+    <h2>class 構文（実は内部はプロトタイプ）</h2>
+    <pre><code><span class="kw">class</span> <span class="cls">Animal</span> {
+  constructor(name) {
+    <span class="this-kw">this</span>.name = name;
+  }
+  speak() {
+    console.log(<span class="str">`${<span class="this-kw">this</span>.name} が鳴いた`</span>);
+  }
+}
+
+<span class="kw">class</span> <span class="cls">Dog</span> <span class="kw">extends</span> <span class="cls">Animal</span> {
+  speak() {
+    console.log(<span class="str">`${<span class="this-kw">this</span>.name}: ワン！`</span>);
+  }
+}
+
+<span class="kw">const</span> d = <span class="kw">new</span> Dog(<span class="str">"ポチ"</span>);
+d.speak(); <span class="cmt">// ポチ: ワン！</span>
+
+<span class="cmt">// class は「プロトタイプチェーンの糖衣構文」</span>
+console.log(d instanceof Dog);    <span class="cmt">// true</span>
+console.log(d instanceof Animal); <span class="cmt">// true（チェーンを遡る）</span></code></pre>
+
+    <h2>なぜ重要？</h2>
+    <pre><code><span class="cmt">// 配列のメソッドも全部プロトタイプから来ている</span>
+<span class="kw">const</span> arr = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>];
+arr.map(<span class="kw">x =></span> x * <span class="num">2</span>); <span class="cmt">// arr 自身は map を持っていない</span>
+<span class="cmt">// → Array.prototype.map を辿って見つける</span>
+
+console.log(arr.__proto__ === Array.prototype); <span class="cmt">// true</span></code></pre>
+
+    <div class="callout good">
+      <div class="callout-label">実務での活用場面</div>
+      Reactのクラスコンポーネント（<code>extends React.Component</code>）やTypeScriptのクラス設計で必ず登場する。「なぜ extends するのか」が腑に落ちる。
+    </div>
+
+    <div class="quiz-block">
+      <div class="quiz-title">QUIZ — プロトタイプチェーン</div>
+      <div class="quiz-q">
+        <div class="quiz-q-label">Q1. 何が出力される？</div>
+        <pre><code><span class="kw">class</span> <span class="cls">A</span> { greet() { <span class="kw">return</span> <span class="str">"A"</span>; } }
+<span class="kw">class</span> <span class="cls">B</span> <span class="kw">extends</span> <span class="cls">A</span> {}
+<span class="kw">const</span> b = <span class="kw">new</span> B();
+console.log(b.greet());</code></pre>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('pr1',this,'A')">"A"</button>
+          <button class="ans-btn" onclick="check('pr1',this,'B')">"B"</button>
+          <button class="ans-btn" onclick="check('pr1',this,'undefined')">undefined</button>
+          <button class="ans-btn" onclick="check('pr1',this,'error')">エラー</button>
+        </div>
+        <div class="quiz-fb" id="fb-pr1"></div>
+      </div>
+      <div class="quiz-q">
+        <div class="quiz-q-label">Q2. <code>hasOwnProperty</code> の役割は？</div>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('pr2',this,'own')">自分自身のプロパティか確認</button>
+          <button class="ans-btn" onclick="check('pr2',this,'proto')">プロトタイプのプロパティか確認</button>
+          <button class="ans-btn" onclick="check('pr2',this,'del')">プロパティを削除</button>
+          <button class="ans-btn" onclick="check('pr2',this,'check')">型チェック</button>
+        </div>
+        <div class="quiz-fb" id="fb-pr2"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ===== 04 エラーハンドリング ===== -->
+  <section class="section s-error" id="error">
+    <div class="section-header">
+      <div class="section-icon">try</div>
+      <div>
+        <div class="section-title">エラーハンドリング</div>
+        <div class="section-sub">壊れないコードを書くための技術</div>
+      </div>
+    </div>
+
+    <p>エラーは「起きないようにする」ではなく「起きたときに適切に対処する」のが実務の考え方。</p>
+
+    <h2>try / catch / finally の全体像</h2>
+    <pre><code><span class="kw">try</span> {
+  <span class="cmt">// 失敗するかもしれないコード</span>
+  <span class="kw">const</span> result = JSON.parse(<span class="str">"{ 壊れたJSON }"</span>);
+} <span class="kw">catch</span> (e) {
+  <span class="cmt">// エラーが起きたらここに来る</span>
+  console.log(e.name);    <span class="cmt">// "SyntaxError"</span>
+  console.log(e.message); <span class="cmt">// エラーの詳細</span>
+} <span class="kw">finally</span> {
+  <span class="cmt">// 成功・失敗に関わらず必ず実行</span>
+  console.log(<span class="str">"処理終了"</span>);
+}</code></pre>
+
+    <h2>カスタムエラーを throw する</h2>
+    <pre><code><span class="kw">function</span> <span class="fn">divide</span>(a, b) {
+  <span class="kw">if</span> (b === <span class="num">0</span>) {
+    <span class="kw">throw new</span> Error(<span class="str">"0で割ることはできません"</span>);
+  }
+  <span class="kw">return</span> a / b;
+}
+
+<span class="kw">try</span> {
+  console.log(divide(<span class="num">10</span>, <span class="num">0</span>));
+} <span class="kw">catch</span> (e) {
+  console.log(<span class="str">"エラー:"</span>, e.message); <span class="cmt">// エラー: 0で割ることはできません</span>
+}</code></pre>
+
+    <h2>非同期処理のエラーハンドリング（重要！）</h2>
+    <pre><code><span class="cmt">// ❌ これだと catch できない</span>
+<span class="kw">async function</span> <span class="fn">bad</span>() {
+  <span class="kw">const</span> res = <span class="kw">await</span> fetch(<span class="str">"https://存在しないURL"</span>);
+  <span class="cmt">// エラーが catch されずアプリが止まる</span>
+}
+
+<span class="cmt">// ✅ async 関数も try/catch でラップする</span>
+<span class="kw">async function</span> <span class="fn">good</span>() {
+  <span class="kw">try</span> {
+    <span class="kw">const</span> res = <span class="kw">await</span> fetch(<span class="str">"https://api.example.com/data"</span>);
+    <span class="kw">if</span> (!res.ok) <span class="kw">throw new</span> Error(<span class="str">`HTTP error: ${res.status}`</span>);
+    <span class="kw">const</span> data = <span class="kw">await</span> res.json();
+    <span class="kw">return</span> data;
+  } <span class="kw">catch</span> (e) {
+    console.error(<span class="str">"取得失敗:"</span>, e.message);
+    <span class="kw">return null</span>; <span class="cmt">// fallback</span>
+  }
+}</code></pre>
+
+    <h2>エラーの種類を把握する</h2>
+    <table>
+      <tr><th>エラー名</th><th>起きる場面</th></tr>
+      <tr><td><code>TypeError</code></td><td>undefined に . でアクセス、型が違うなど</td></tr>
+      <tr><td><code>ReferenceError</code></td><td>存在しない変数を参照</td></tr>
+      <tr><td><code>SyntaxError</code></td><td>構文が壊れている（JSONパースなど）</td></tr>
+      <tr><td><code>RangeError</code></td><td>配列の長さに負の数を指定など</td></tr>
+      <tr><td><code>NetworkError</code></td><td>fetch が失敗（オフラインなど）</td></tr>
+    </table>
+
+    <div class="editor-wrap">
+      <div class="editor-bar">
+        <div class="editor-dots">
+          <div class="editor-dot" style="background:#f66e6e"></div>
+          <div class="editor-dot" style="background:#f6c06e"></div>
+          <div class="editor-dot" style="background:#6ef6c0"></div>
+        </div>
+        <div class="editor-filename">error-practice.js</div>
+        <button class="editor-run" onclick="runCode('ed-error','out-error')">▶ 実行</button>
+      </div>
+      <textarea class="code-editor" id="ed-error">// 年齢バリデーション：不正な値を throw して catch で処理
+function validateAge(age) {
+  if (typeof age !== 'number') throw new TypeError('数値を入力してください');
+  if (age < 0 || age > 150) throw new RangeError('年齢は0〜150で入力してください');
+  return `有効な年齢: ${age}`;
+}
+
+const inputs = [25, -5, "hello", 200];
+
+for (const input of inputs) {
+  try {
+    console.log(validateAge(input));
+  } catch (e) {
+    console.log(`[${e.name}] ${e.message}`);
+  }
+}</textarea>
+      <div class="output-area" id="out-error">（実行ボタンを押してね）</div>
+    </div>
+
+    <div class="quiz-block">
+      <div class="quiz-title">QUIZ — エラーハンドリング</div>
+      <div class="quiz-q">
+        <div class="quiz-q-label">Q1. finally ブロックはいつ実行される？</div>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('er1',this,'success')">成功時のみ</button>
+          <button class="ans-btn" onclick="check('er1',this,'fail')">失敗時のみ</button>
+          <button class="ans-btn" onclick="check('er1',this,'always')">常に実行</button>
+          <button class="ans-btn" onclick="check('er1',this,'never')">実行されない</button>
+        </div>
+        <div class="quiz-fb" id="fb-er1"></div>
+      </div>
+      <div class="quiz-q">
+        <div class="quiz-q-label">Q2. undefined のプロパティにアクセスすると何が出る？</div>
+        <pre><code><span class="kw">const</span> a = <span class="kw">undefined</span>;
+console.log(a.name);</code></pre>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('er2',this,'undef')">undefined</button>
+          <button class="ans-btn" onclick="check('er2',this,'null')">null</button>
+          <button class="ans-btn" onclick="check('er2',this,'type')">TypeError</button>
+          <button class="ans-btn" onclick="check('er2',this,'ref')">ReferenceError</button>
+        </div>
+        <div class="quiz-fb" id="fb-er2"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ===== 05 モジュール ===== -->
+  <section class="section s-module" id="module">
+    <div class="section-header">
+      <div class="section-icon">ESM</div>
+      <div>
+        <div class="section-title">モジュール（import / export）</div>
+        <div class="section-sub">コードを分割して管理する</div>
+      </div>
+    </div>
+
+    <p>Reactで毎日使う <code>import</code> / <code>export</code> の仕組み。ファイルを分割してコードを整理するための仕組み。</p>
+
+    <h2>export の種類</h2>
+    <pre><code><span class="cmt">// ===== math.js =====</span>
+
+<span class="cmt">// ① named export（複数を個別に）</span>
+<span class="kw">export const</span> PI = <span class="num">3.14159</span>;
+
+<span class="kw">export function</span> <span class="fn">add</span>(a, b) { <span class="kw">return</span> a + b; }
+
+<span class="kw">export function</span> <span class="fn">multiply</span>(a, b) { <span class="kw">return</span> a * b; }
+
+<span class="cmt">// ② default export（ファイルの主役 1つだけ）</span>
+<span class="kw">export default function</span> <span class="fn">calculate</span>(a, b) {
+  <span class="kw">return</span> add(a, b) * PI;
+}</code></pre>
+
+    <h2>import の書き方</h2>
+    <pre><code><span class="cmt">// ===== main.js =====</span>
+
+<span class="cmt">// named import：{ } で囲む、名前は export と一致させる</span>
+<span class="kw">import</span> { add, PI } <span class="kw">from</span> <span class="str">'./math.js'</span>;
+
+<span class="cmt">// default import：名前は自由につけられる</span>
+<span class="kw">import</span> calc <span class="kw">from</span> <span class="str">'./math.js'</span>;
+
+<span class="cmt">// 全部まとめて import（名前空間として使う）</span>
+<span class="kw">import</span> * <span class="kw">as</span> Math <span class="kw">from</span> <span class="str">'./math.js'</span>;
+Math.add(<span class="num">1</span>, <span class="num">2</span>);
+
+<span class="cmt">// 別名をつけて import</span>
+<span class="kw">import</span> { add <span class="kw">as</span> sum } <span class="kw">from</span> <span class="str">'./math.js'</span>;
+sum(<span class="num">1</span>, <span class="num">2</span>); <span class="cmt">// add と同じ</span></code></pre>
+
+    <h2>React での実際の使い方</h2>
+    <pre><code><span class="cmt">// コンポーネントを別ファイルに分割する例</span>
+
+<span class="cmt">// ===== Button.jsx =====</span>
+<span class="kw">export default function</span> <span class="fn">Button</span>({ label, onClick }) {
+  <span class="kw">return</span> &lt;button onClick={onClick}&gt;{label}&lt;/button&gt;;
+}
+
+<span class="cmt">// ===== utils.js =====</span>
+<span class="kw">export const</span> formatDate = (date) => date.toLocaleDateString(<span class="str">'ja-JP'</span>);
+<span class="kw">export const</span> capitalize = (str) => str[<span class="num">0</span>].toUpperCase() + str.slice(<span class="num">1</span>);
+
+<span class="cmt">// ===== App.jsx =====</span>
+<span class="kw">import</span> Button <span class="kw">from</span> <span class="str">'./Button'</span>;          <span class="cmt">// default import</span>
+<span class="kw">import</span> { formatDate } <span class="kw">from</span> <span class="str">'./utils'</span>;    <span class="cmt">// named import</span></code></pre>
+
+    <table>
+      <tr><th>種類</th><th>export 側</th><th>import 側</th></tr>
+      <tr><td>default</td><td><code>export default func</code></td><td><code>import myName from '...'</code></td></tr>
+      <tr><td>named</td><td><code>export const x = ...</code></td><td><code>import { x } from '...'</code></td></tr>
+      <tr><td>named（別名）</td><td><code>export const x = ...</code></td><td><code>import { x as y } from '...'</code></td></tr>
+      <tr><td>全部</td><td>—</td><td><code>import * as ns from '...'</code></td></tr>
+    </table>
+
+    <div class="callout tip">
+      <div class="callout-label">POINT</div>
+      default export は1ファイルに1つだけ。named export はいくつでもOK。Reactコンポーネントは慣習的に default export、ユーティリティ関数は named export が多い。
+    </div>
+
+    <div class="quiz-block">
+      <div class="quiz-title">QUIZ — モジュール</div>
+      <div class="quiz-q">
+        <div class="quiz-q-label">Q1. named export を import する正しい書き方は？</div>
+        <pre><code><span class="cmt">// helper.js</span>
+<span class="kw">export const</span> greet = () => <span class="str">"hello"</span>;</code></pre>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('md1',this,'a')">import greet from './helper'</button>
+          <button class="ans-btn" onclick="check('md1',this,'b')">import { greet } from './helper'</button>
+          <button class="ans-btn" onclick="check('md1',this,'c')">import [ greet ] from './helper'</button>
+          <button class="ans-btn" onclick="check('md1',this,'d')">require('./helper').greet</button>
+        </div>
+        <div class="quiz-fb" id="fb-md1"></div>
+      </div>
+      <div class="quiz-q">
+        <div class="quiz-q-label">Q2. 1ファイルに default export はいくつ書ける？</div>
+        <div class="ans-row">
+          <button class="ans-btn" onclick="check('md2',this,'1')">1つだけ</button>
+          <button class="ans-btn" onclick="check('md2',this,'2')">2つまで</button>
+          <button class="ans-btn" onclick="check('md2',this,'any')">いくつでも</button>
+          <button class="ans-btn" onclick="check('md2',this,'0')">書けない</button>
+        </div>
+        <div class="quiz-fb" id="fb-md2"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  // ===== クイズ定義 =====
+  const ANSWERS = {
+    this1:  { correct: 'undefined', msg: 'アロー関数はthisを持たない。オブジェクトリテラル内のアロー関数のthisはグローバル（ブラウザではwindow）になり、windowにvalはないのでundefined。' },
+    this2:  { correct: 'all',       msg: 'call・apply・bind は全て this を指定できる。call/apply は即時実行、bind は新しい関数を返す点が違う。' },
+    cl1:    { correct: '8',         msg: 'add(5) を呼ぶと x=5 を閉じ込めたクロージャが返る。add5(3) は 5+3=8 を返す。これが「カリー化」と呼ばれるパターン。' },
+    cl2:    { correct: 'val',       msg: 'クロージャは「定義されたスコープの変数」を保持する。グローバルだけでなく、関数内のローカル変数も閉じ込める。' },
+    pr1:    { correct: 'A',         msg: 'BはAを継承している。Bにgreetがないのでプロトタイプチェーンを辿り、Aのgreetが実行される。' },
+    pr2:    { correct: 'own',       msg: 'hasOwnProperty は「そのオブジェクト自身が持つプロパティか」を確認する。プロトタイプから継承したものはfalseになる。' },
+    er1:    { correct: 'always',    msg: 'finally は try が成功しても catch が実行されても必ず動く。ファイルのクローズやリソースの解放に使う。' },
+    er2:    { correct: 'type',      msg: 'undefined.name にアクセスしようとするとTypeError。「Cannot read properties of undefined」というメッセージが出る。Reactでよく遭遇するエラー！' },
+    md1:    { correct: 'b',         msg: '{ } で囲むのが named import のルール。default export の場合は {} なしで名前を自由につけられる。' },
+    md2:    { correct: '1',         msg: 'default export は1ファイルに1つだけ。これを超えるとSyntaxErrorになる。named exportはいくつでもOK。' },
+  };
+
+  const answered = {};
+
+  function check(id, btn, val) {
+    if (answered[id]) return;
+    answered[id] = true;
+    const { correct, msg } = ANSWERS[id];
+    const row = btn.closest('.ans-row');
+    row.querySelectorAll('.ans-btn').forEach(b => b.disabled = true);
+    if (val === correct) {
+      btn.classList.add('correct');
+      document.getElementById('fb-' + id).innerHTML =
+        '<span style="color:var(--accent3)">✓ 正解！</span> ' + msg;
+    } else {
+      btn.classList.add('wrong');
+      row.querySelectorAll('.ans-btn').forEach(b => {
+        const oc = b.getAttribute('onclick');
+        if (oc && oc.includes("'" + correct + "'")) b.classList.add('correct');
+      });
+      document.getElementById('fb-' + id).innerHTML =
+        '<span style="color:var(--accent4)">✗ 不正解。</span> ' + msg;
+    }
+  }
+
+  // ===== コードエディタ実行 =====
+  async function runCode(edId, outId) {
+    const code = document.getElementById(edId).value;
+    const out  = document.getElementById(outId);
+    const logs = [];
+    const orig = [console.log, console.warn, console.error];
+    const fmt = args => args.map(a => {
+      if (a === null) return 'null';
+      if (a === undefined) return 'undefined';
+      if (typeof a === 'object') { try { return JSON.stringify(a, null, 2); } catch(e) { return String(a); } }
+      return String(a);
+    }).join(' ');
+    console.log   = (...a) => { logs.push(fmt(a)); orig[0](...a); };
+    console.warn  = (...a) => { logs.push('[warn] ' + fmt(a)); orig[1](...a); };
+    console.error = (...a) => { logs.push('[error] ' + fmt(a)); orig[2](...a); };
+    out.textContent = '実行中...';
+    out.className = 'output-area';
+    try {
+      const AsyncFn = Object.getPrototypeOf(async function(){}).constructor;
+      await new AsyncFn(code)();
+      out.textContent = logs.length ? logs.join('\n') : '（出力なし）';
+    } catch(e) {
+      out.textContent = 'エラー: ' + e.message;
+      out.className = 'output-area error';
+    } finally {
+      [console.log, console.warn, console.error] = orig;
+    }
+  }
+
+  // ===== ナビゲーション =====
+  function scrollTo(id) {
+    document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  const sections = ['this','closure','proto','error','module'];
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const id = e.target.id;
+        document.querySelectorAll('.sidebar a').forEach(a => {
+          a.classList.toggle('active', a.dataset.section === id);
+        });
+      }
+    });
+  }, { threshold: 0.2 });
+
+  sections.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el);
+  });
+</script>
+</body>
+</html>
